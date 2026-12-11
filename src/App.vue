@@ -34,7 +34,11 @@ async function handleLogout() {
   <div class="app-shell">
     <header class="topbar">
       <div class="container topbar-inner">
-        <RouterLink to="/login" class="brand">{{ APP_NAME }}</RouterLink>
+        <RouterLink :to="auth.isAuthenticated ? '/profile' : '/login'" class="brand">{{ APP_NAME }}</RouterLink>
+        <nav v-if="auth.isAuthenticated" aria-label="Main navigation" class="desktop-nav">
+          <RouterLink to="/profile" active-class="active">My Profile</RouterLink>
+          <RouterLink to="/volunteer" active-class="active">Volunteer</RouterLink>
+        </nav>
         <div class="row" style="gap: var(--space-3);">
           <button type="button" class="btn btn-ghost" @click="cycleTheme">{{ themeLabel }}</button>
           <template v-if="auth.isAuthenticated">

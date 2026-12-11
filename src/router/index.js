@@ -7,7 +7,7 @@ const AuthSuccessStub = {
   render() {
     return h('div', { class: 'card stack-sm', style: 'max-width: 480px; margin: 2rem auto;' }, [
       h('h1', 'Signed in'),
-      h('p', { class: 'muted' }, 'Registration and 2FA login succeeded. More modules coming in the next steps.')
+      h('p', { class: 'muted' }, 'Registration and 2FA login succeeded. Use My Profile or Volunteer in the top bar.')
     ])
   }
 }
@@ -20,7 +20,11 @@ const routes = [
   { path: '/login/verify', name: 'login-verify', component: () => import('@/views/public/LoginVerifyView.vue'), meta: { guest: true, requiresChallenge: true, title: 'Verify Login' } },
   { path: '/forgot-password', name: 'forgot', component: () => import('@/views/public/ForgotPasswordView.vue'), meta: { guest: true, title: 'Forgot Password' } },
   { path: '/code-of-conduct', name: 'conduct', component: () => import('@/views/public/CodeOfConductView.vue'), meta: { title: 'Code of Conduct' } },
+
   { path: '/dashboard', name: 'dashboard', component: AuthSuccessStub, meta: { auth: true, title: 'Signed In' } },
+  { path: '/profile', name: 'profile', component: () => import('@/views/app/ProfileView.vue'), meta: { auth: true, title: 'My Profile' } },
+  { path: '/volunteer', name: 'volunteer', component: () => import('@/views/app/VolunteerProfileView.vue'), meta: { auth: true, title: 'Volunteer Profile' } },
+
   { path: '/:pathMatch(.*)*', redirect: '/login' }
 ]
 
@@ -37,7 +41,7 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.guest && auth.isAuthenticated) {
-    return '/dashboard'
+    return '/profile'
   }
   if (to.meta.requiresChallenge && !auth.pendingChallenge?.challengeId) {
     return '/login'
