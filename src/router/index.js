@@ -7,13 +7,13 @@ const AuthSuccessStub = {
   render() {
     return h('div', { class: 'card stack-sm', style: 'max-width: 480px; margin: 2rem auto;' }, [
       h('h1', 'Signed in'),
-      h('p', { class: 'muted' }, 'Use Requests, New Request, My Profile, or Volunteer in the top bar.')
+      h('p', { class: 'muted' }, 'Use Requests, New Request, My Profile, or Volunteer in the navigation bar.')
     ])
   }
 }
 
 const routes = [
-  { path: '/', redirect: '/login' },
+  { path: '/', name: 'landing', component: () => import('@/views/public/LandingView.vue'), meta: { title: 'Peer Support Platform' } },
   { path: '/register', name: 'register', component: () => import('@/views/public/RegisterView.vue'), meta: { guest: true, title: 'Create Account' } },
   { path: '/verify-email', name: 'verify-email', component: () => import('@/views/public/VerifyEmailView.vue'), meta: { guest: true, title: 'Verify Email' } },
   { path: '/login', name: 'login', component: () => import('@/views/public/LoginView.vue'), meta: { guest: true, title: 'Log In' } },
@@ -28,7 +28,7 @@ const routes = [
   { path: '/requests', name: 'requests', component: () => import('@/views/app/RequestsView.vue'), meta: { auth: true, title: 'Requests' } },
   { path: '/requests/:id', name: 'request-detail', component: () => import('@/views/app/RequestDetailView.vue'), meta: { auth: true, title: 'Request Details' } },
 
-  { path: '/:pathMatch(.*)*', redirect: '/login' }
+  { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
 const router = createRouter({
