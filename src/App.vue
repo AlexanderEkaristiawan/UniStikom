@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import ToastHost from '@/components/ui/ToastHost.vue'
 import { useIdleLogout } from '@/composables/useIdleLogout'
@@ -34,8 +35,10 @@ async function handleLogout() {
   <div class="app-shell">
     <header class="topbar">
       <div class="container topbar-inner">
-        <RouterLink :to="auth.isAuthenticated ? '/profile' : '/login'" class="brand">{{ APP_NAME }}</RouterLink>
+        <RouterLink :to="auth.isAuthenticated ? '/requests' : '/login'" class="brand">{{ APP_NAME }}</RouterLink>
         <nav v-if="auth.isAuthenticated" aria-label="Main navigation" class="desktop-nav">
+          <RouterLink to="/requests" active-class="active">Requests</RouterLink>
+          <RouterLink to="/requests/new" active-class="active">New Request</RouterLink>
           <RouterLink to="/profile" active-class="active">My Profile</RouterLink>
           <RouterLink to="/volunteer" active-class="active">Volunteer</RouterLink>
         </nav>
@@ -60,6 +63,7 @@ async function handleLogout() {
     </main>
   </div>
   <ToastHost />
+  <ConfirmDialog />
 </template>
 
 <style scoped>
