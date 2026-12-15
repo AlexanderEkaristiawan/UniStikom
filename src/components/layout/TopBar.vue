@@ -33,7 +33,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
 <template>
   <header class="topbar">
     <div class="container topbar-inner">
-      <RouterLink :to="auth.isAuthenticated ? '/dashboard' : '/'" class="brand">
+      <RouterLink to="/" class="brand">
         <span>{{ APP_NAME }}</span>
       </RouterLink>
 
