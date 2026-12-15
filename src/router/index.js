@@ -1,16 +1,7 @@
-import { h, nextTick } from 'vue'
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { APP_NAME } from '@/utils/constants'
-
-const AuthSuccessStub = {
-  render() {
-    return h('div', { class: 'card stack-sm', style: 'max-width: 480px; margin: 2rem auto;' }, [
-      h('h1', 'Signed in'),
-      h('p', { class: 'muted' }, 'Use Requests, New Request, My Profile, or Volunteer in the navigation bar.')
-    ])
-  }
-}
 
 const routes = [
   { path: '/', name: 'landing', component: () => import('@/views/public/LandingView.vue'), meta: { title: 'Peer Support Platform' } },
@@ -21,7 +12,7 @@ const routes = [
   { path: '/forgot-password', name: 'forgot', component: () => import('@/views/public/ForgotPasswordView.vue'), meta: { guest: true, title: 'Forgot Password' } },
   { path: '/code-of-conduct', name: 'conduct', component: () => import('@/views/public/CodeOfConductView.vue'), meta: { title: 'Code of Conduct' } },
 
-  { path: '/dashboard', name: 'dashboard', component: AuthSuccessStub, meta: { auth: true, title: 'Signed In' } },
+  { path: '/dashboard', name: 'dashboard', component: () => import('@/views/app/DashboardView.vue'), meta: { auth: true, title: 'Dashboard' } },
   { path: '/profile', name: 'profile', component: () => import('@/views/app/ProfileView.vue'), meta: { auth: true, title: 'My Profile' } },
   { path: '/volunteer', name: 'volunteer', component: () => import('@/views/app/VolunteerProfileView.vue'), meta: { auth: true, title: 'Volunteer Profile' } },
   { path: '/requests/new', name: 'request-new', component: () => import('@/views/app/NewRequestView.vue'), meta: { auth: true, title: 'New Support Request' } },
@@ -44,7 +35,7 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.guest && auth.isAuthenticated) {
-    return '/requests'
+    return '/dashboard'
   }
   if (to.meta.requiresChallenge && !auth.pendingChallenge?.challengeId) {
     return '/login'
