@@ -19,6 +19,7 @@ const routes = [
   { path: '/requests/new', name: 'request-new', component: () => import('@/views/app/NewRequestView.vue'), meta: { auth: true, title: 'New Support Request' } },
   { path: '/requests', name: 'requests', component: () => import('@/views/app/RequestsView.vue'), meta: { auth: true, title: 'Requests' } },
   { path: '/requests/:id', name: 'request-detail', component: () => import('@/views/app/RequestDetailView.vue'), meta: { auth: true, title: 'Request Details' } },
+  { path: '/notifications', name: 'notifications', component: () => import('@/views/app/NotificationsView.vue'), meta: { auth: true, title: 'Notifications' } },
 
   { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminDashboardView.vue'), meta: { auth: true, admin: true, title: 'Admin Overview' } },
   { path: '/admin/users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue'), meta: { auth: true, admin: true, title: 'Manage Users' } },
@@ -26,7 +27,7 @@ const routes = [
   { path: '/admin/requests', name: 'admin-requests', component: () => import('@/views/admin/AdminRequestsView.vue'), meta: { auth: true, admin: true, title: 'All Requests' } },
   { path: '/admin/sessions', name: 'admin-sessions', component: () => import('@/views/admin/AdminSessionsView.vue'), meta: { auth: true, admin: true, title: 'All Sessions' } },
 
-  { path: '/:pathMatch(.*)*', redirect: '/' }
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/public/NotFoundView.vue'), meta: { title: 'Page Not Found' } }
 ]
 
 const router = createRouter({
