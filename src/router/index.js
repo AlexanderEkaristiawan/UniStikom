@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
 import { APP_NAME } from '@/utils/constants'
 
 const routes = [
@@ -19,6 +20,12 @@ const routes = [
   { path: '/requests', name: 'requests', component: () => import('@/views/app/RequestsView.vue'), meta: { auth: true, title: 'Requests' } },
   { path: '/requests/:id', name: 'request-detail', component: () => import('@/views/app/RequestDetailView.vue'), meta: { auth: true, title: 'Request Details' } },
 
+  { path: '/admin', name: 'admin', component: () => import('@/views/admin/AdminDashboardView.vue'), meta: { auth: true, admin: true, title: 'Admin Overview' } },
+  { path: '/admin/users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue'), meta: { auth: true, admin: true, title: 'Manage Users' } },
+  { path: '/admin/categories', name: 'admin-categories', component: () => import('@/views/admin/AdminCategoriesView.vue'), meta: { auth: true, admin: true, title: 'Manage Categories' } },
+  { path: '/admin/requests', name: 'admin-requests', component: () => import('@/views/admin/AdminRequestsView.vue'), meta: { auth: true, admin: true, title: 'All Requests' } },
+  { path: '/admin/sessions', name: 'admin-sessions', component: () => import('@/views/admin/AdminSessionsView.vue'), meta: { auth: true, admin: true, title: 'All Sessions' } },
+
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
@@ -29,6 +36,7 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
+  const ui = useUiStore()
   await auth.init()
 
   if (to.meta.auth && !auth.isAuthenticated) {
@@ -39,6 +47,10 @@ router.beforeEach(async (to) => {
   }
   if (to.meta.requiresChallenge && !auth.pendingChallenge?.challengeId) {
     return '/login'
+  }
+  if (to.meta.admin && !auth.isAdmin) {
+    ui.toast('Admin access required.', 'error')
+    return '/dashboard'
   }
   return true
 })

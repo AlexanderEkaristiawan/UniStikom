@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function verified()  { return request.auth != null && request.auth.token.mfa == true; }
+    function isAdmin()   { return verified() && request.auth.token.admin == true; }
+    function me(id)      { return verified() && request.auth.uid == id; }
+    function uid()       { return request.auth.uid; }
+    function changed(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function isParticipant(d) { return verified() && (d.studentId == uid() || d.volunteerId == uid()); }
+    function activeUser() {
+      return verified() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function optStr(v, max)   { return v is string && v.size() <= max; }
+    function isDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function isTime(v) { return v is string && v.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
+    function sessionPath(id) { return /databases/$(database)/documents/sessions/$(id); }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      allow read: if me(userId) || isAdmin();
+      allow create, delete: if false;
+      allow update: if me(userId)
+        && changed(['fullName','programme','yearOfStudy','bio','isVolunteer','notifyByEmail','updatedAt'])
+        && str(request.resource.data.fullName, 2, 100)
+        && (request.resource.data.programme == null || str(request.resource.data.programme, 1, 100))
+        && (request.resource.data.yearOfStudy == null ||
+            (request.resource.data.yearOfStudy is int && request.resource.data.yearOfStudy >= 1 && request.resource.data.yearOfStudy <= 8))
+        && optStr(request.resource.data.bio, 300)
+        && request.resource.data.isVolunteer is bool
+        && request.resource.data.notifyByEmail is bool;
+    }
+
+    // ---------- volunteers ----------
+    function validVolunteer(d) {
+      return str(d.displayName, 2, 100)
+        && (d.programme == null || str(d.programme, 1, 100))
+        && optStr(d.bio, 300)
+        && d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 10
+        && d.skills is list && d.skills.size() <= 10
+        && d.interests is list && d.interests.size() <= 10
+        && d.supportModes is list && d.supportModes.size() >= 1 && d.supportModes.size() <= 2
+        && d.availability is list && d.availability.size() <= 21
+        && d.isActive is bool
+        && (d.isActive == false || d.availability.size() >= 1);
+    }
+    match /volunteers/{vid} {
+      allow read: if verified();
+      allow create: if me(vid) && activeUser()
+        && request.resource.data.keys().hasOnly(['uid','displayName','programme','bio','categories','skills','interests',
+             'supportModes','availability','isActive','ratingSum','ratingCount','ratingAvg','completedCount','createdAt','updatedAt'])
+        && request.resource.data.uid == vid
+        && validVolunteer(request.resource.data)
+        && request.resource.data.ratingSum == 0 && request.resource.data.ratingCount == 0
+        && request.resource.data.ratingAvg == 0 && request.resource.data.completedCount == 0;
+      allow update: if me(vid)
+        && changed(['displayName','programme','bio','categories','skills','interests','supportModes','availability','isActive','updatedAt'])
+        && validVolunteer(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---------- categories ----------
+    match /supportCategories/{id} {
+      allow read: if verified();
+      allow write: if isAdmin();
+    }
+
+    // ---------- support requests ----------
+    match /supportRequests/{id} {
+      allow read: if isParticipant(resource.data) || isAdmin();
+
+      allow create: if activeUser()
+        && request.resource.data.keys().hasOnly(['studentId','studentName','volunteerId','volunteerName','categoryId','categoryName',
+             'title','description','preferredDate','preferredStart','durationMin','supportMode','status','sessionId','createdAt','updatedAt'])
+        && request.resource.data.studentId == uid()
+        && request.resource.data.volunteerId != uid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.sessionId == null
+        && str(request.resource.data.studentName, 2, 100) && str(request.resource.data.volunteerName, 2, 100)
+        && str(request.resource.data.categoryId, 1, 50) && str(request.resource.data.categoryName, 1, 100)
+        && str(request.resource.data.title, 3, 100) && str(request.resource.data.description, 10, 1000)
+        && isDate(request.resource.data.preferredDate) && isTime(request.resource.data.preferredStart)
+        && request.resource.data.durationMin in [30, 60, 90, 120]
+        && request.resource.data.supportMode in ['virtual', 'f2f']
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/volunteers/$(request.resource.data.volunteerId));
+
+      allow update: if verified() && (
+        // volunteer accepts / rejects
+        (resource.data.volunteerId == uid() && resource.data.status == 'pending'
+          && request.resource.data.status in ['accepted', 'rejected']
+          && changed(['status','responseNote','respondedAt','updatedAt'])
+          && optStr(request.resource.data.get('responseNote', ''), 300))
+        // student cancels the request
+        || (resource.data.studentId == uid() && resource.data.status in ['pending', 'accepted']
+          && request.resource.data.status == 'cancelled'
+          && changed(['status','cancelReason','updatedAt'])
+          && optStr(request.resource.data.get('cancelReason', ''), 300))
+        // participant links a newly created session (same batch creates it)
+        || (isParticipant(resource.data) && resource.data.status == 'accepted'
+          && request.resource.data.status == 'scheduled'
+          && changed(['status','sessionId','updatedAt'])
+          && existsAfter(sessionPath(request.resource.data.sessionId)))
+        // participant re-opens request after the session was cancelled
+        || (isParticipant(resource.data) && resource.data.status == 'scheduled'
+          && request.resource.data.status == 'accepted' && request.resource.data.sessionId == null
+          && changed(['status','sessionId','updatedAt']))
+        // volunteer completes
+        || (resource.data.volunteerId == uid() && resource.data.status == 'scheduled'
+          && request.resource.data.status == 'completed'
+          && changed(['status','completedAt','updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    // ---------- sessions ----------
+    function sessionFieldsOk(d) {
+      return isDate(d.date) && isTime(d.startTime) && isTime(d.endTime)
+        && d.durationMin in [30, 60, 90, 120]
+        && d.supportMode in ['virtual', 'f2f']
+        && optStr(d.get('meetingLink', ''), 300) && optStr(d.get('location', ''), 120);
+    }
+    function requestAcceptedFor(d) {
+      let r = get(/databases/$(database)/documents/supportRequests/$(d.requestId)).data;
+      return r.status == 'accepted' && r.studentId == d.studentId && r.volunteerId == d.volunteerId;
+    }
+    match /sessions/{sid} {
+      allow read: if isParticipant(resource.data) || isAdmin();
+
+      allow create: if activeUser() && isParticipant(request.resource.data)
+        && request.resource.data.keys().hasOnly(['requestId','studentId','studentName','volunteerId','volunteerName','categoryName',
+             'date','startTime','endTime','durationMin','supportMode','meetingLink','location','status','rescheduleCount',
+             'hasFeedback','createdBy','lastChangedBy','createdAt','updatedAt'])
+        && sessionFieldsOk(request.resource.data)
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.rescheduleCount == 0 && request.resource.data.hasFeedback == false
+        && request.resource.data.createdBy == uid() && request.resource.data.lastChangedBy == uid()
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+        && requestAcceptedFor(request.resource.data);
+
+      allow update: if isParticipant(resource.data) && (
+        // reschedule
+        (resource.data.status == 'scheduled' && request.resource.data.status == 'scheduled'
+          && changed(['date','startTime','endTime','durationMin','supportMode','meetingLink','location','rescheduleCount','lastChangedBy','updatedAt'])
+          && sessionFieldsOk(request.resource.data)
+          && request.resource.data.rescheduleCount == resource.data.rescheduleCount + 1
+          && request.resource.data.rescheduleCount <= 3
+          && request.resource.data.lastChangedBy == uid())
+        // cancel
+        || (resource.data.status == 'scheduled' && request.resource.data.status == 'cancelled'
+          && changed(['status','cancelledBy','cancelReason','updatedAt'])
+          && request.resource.data.cancelledBy == uid()
+          && optStr(request.resource.data.get('cancelReason', ''), 300))
+        // volunteer marks completed
+        || (resource.data.volunteerId == uid() && resource.data.status == 'scheduled'
+          && request.resource.data.status == 'completed'
+          && changed(['status','completedAt','updatedAt']))
+        // student flags that feedback was given (same batch creates feedback doc)
+        || (resource.data.studentId == uid() && resource.data.status == 'completed'
+          && resource.data.hasFeedback == false && request.resource.data.hasFeedback == true
+          && changed(['hasFeedback','updatedAt'])
+          && existsAfter(/databases/$(database)/documents/feedback/$(sid)))
+      );
+      allow delete: if false;
+    }
+
+    // ---------- busy slots (conflict checks) ----------
+    function busyMatchesSession(sid, d) {
+      let s = getAfter(sessionPath(sid)).data;
+      return isParticipant(s) && s.volunteerId == d.volunteerId
+        && s.date == d.date && s.startTime == d.startTime && s.endTime == d.endTime;
+    }
+    match /busySlots/{sid} {
+      allow read: if verified();
+      allow create, update: if request.resource.data.keys().hasOnly(['volunteerId','date','startTime','endTime','updatedAt'])
+        && existsAfter(sessionPath(sid)) && busyMatchesSession(sid, request.resource.data);
+      allow delete: if verified() && isParticipant(get(sessionPath(sid)).data)
+        && getAfter(sessionPath(sid)).data.status == 'cancelled';
+    }
+
+    // ---------- feedback ----------
+    match /feedback/{sid} {
+      allow read: if isParticipant(resource.data) || isAdmin();
+      allow create: if activeUser()
+        && request.resource.data.keys().hasOnly(['sessionId','studentId','studentName','volunteerId','rating','comment','createdAt'])
+        && request.resource.data.sessionId == sid
+        && request.resource.data.studentId == uid()
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && optStr(request.resource.data.comment, 500)
+        && str(request.resource.data.studentName, 2, 100)
+        && request.resource.data.createdAt == request.time
+        && get(sessionPath(sid)).data.status == 'completed'
+        && get(sessionPath(sid)).data.studentId == uid()
+        && get(sessionPath(sid)).data.volunteerId == request.resource.data.volunteerId;
+      allow update, delete: if false;
+    }
+
+    // ---------- notifications ----------
+    match /notifications/{nid} {
+      allow read, delete: if me(resource.data.userId);
+      allow update: if me(resource.data.userId) && changed(['read']) && request.resource.data.read is bool;
+      allow create: if false;
+    }
+
+    // ---------- everything else (incl. server-only collections) ----------
+    match /{document=**} { allow read, write: if false; }
+  }
+}

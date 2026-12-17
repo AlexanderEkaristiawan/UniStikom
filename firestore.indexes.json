@@ -1,0 +1,35 @@
+{
+  "indexes": [
+    { "collectionGroup": "volunteers", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "isActive", "order": "ASCENDING" },
+      { "fieldPath": "categories", "arrayConfig": "CONTAINS" } ] },
+
+    { "collectionGroup": "supportRequests", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "studentId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "supportRequests", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "volunteerId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "supportRequests", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "volunteerId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "supportRequests", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+
+    { "collectionGroup": "sessions", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "studentId", "order": "ASCENDING" }, { "fieldPath": "date", "order": "DESCENDING" } ] },
+    { "collectionGroup": "sessions", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "volunteerId", "order": "ASCENDING" }, { "fieldPath": "date", "order": "DESCENDING" } ] },
+    { "collectionGroup": "sessions", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "studentId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "date", "order": "ASCENDING" }, { "fieldPath": "startTime", "order": "ASCENDING" } ] },
+    { "collectionGroup": "sessions", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "volunteerId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "date", "order": "ASCENDING" }, { "fieldPath": "startTime", "order": "ASCENDING" } ] },
+    { "collectionGroup": "sessions", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "date", "order": "DESCENDING" } ] },
+
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "feedback", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "volunteerId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}
